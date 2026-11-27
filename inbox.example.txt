@@ -1,0 +1,4 @@
+# One address per line. Optional chain prefix (default: ethereum).
+# Lines starting with # are ignored. Bad lines are skipped, never fatal.
+# ethereum:0x514910771AF9Ca656af840dff83E8264EcF986CA
+# bsc:0x87230146E138d3F296a9a77e497A2A83012e9Bc5

@@ -24,6 +24,9 @@ ALLOWED_HOSTS = {
     "ethereum-rpc.publicnode.com",
     "bsc-rpc.publicnode.com",
     "router.vapinetwork.ai",
+    "api.puter.com",
+    "coarena.ai",
+    "api.numes.ai",
 }
 
 _SECRET_SHAPE = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|[A-Fa-f0-9]{64,})")
@@ -105,8 +108,14 @@ class SafetyContext:
 
     # -- network ---------------------------------------------------------
     def fetch_json(self, step: str, tool: str, url: str,
-                   payload: dict | None = None, timeout: int = 20) -> dict:
-        """The single network path: allowlisted hosts, budgeted, traced."""
+                   payload: dict | None = None, timeout: int = 20,
+                   headers: dict | None = None) -> dict:
+        """The single network path: allowlisted hosts, budgeted, traced.
+
+        Extra headers (e.g. an Authorization bearer for an LLM provider)
+        are passed to the request only — they are never written to the
+        trace; the trace records host + response hash, nothing else.
+        """
         self.check_point(step)
         from urllib.parse import urlparse
         host = urlparse(url).hostname or ""
@@ -122,9 +131,12 @@ class SafetyContext:
         if payload is not None:
             data = json.dumps(payload).encode()
             method = "POST"
+        req_headers = {"Content-Type": "application/json",
+                       "User-Agent": "TokenWarden/0.1"}
+        if headers:
+            req_headers.update(headers)
         req = urllib.request.Request(url, data=data, method=method,
-                                     headers={"Content-Type": "application/json",
-                                              "User-Agent": "TokenWarden/0.1"})
+                                     headers=req_headers)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = resp.read()
         parsed = json.loads(body)

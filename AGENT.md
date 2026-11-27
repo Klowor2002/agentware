@@ -45,7 +45,7 @@ risk brief a human can act on before money moves:
 | `dexscreener_pairs` | api.dexscreener.com | no |
 | `rpc_call` | public RPC endpoints (allowlisted) | no |
 | `explorer_contract` | Etherscan / BscScan public pages + API | no (key optional) |
-| `llm_summarise` | vAPI Router (OpenAI-compatible) | yes — optional, mock fallback |
+| `llm_summarise` | Coarena (primary) → Numes free tier (fallback) | yes — optional, template fallback |
 
 There is deliberately **no** send/transact/post/write tool in the registry.
 The only writes the process makes are its own run folder (`runs/`) and the
@@ -53,13 +53,18 @@ append-only trace.
 
 ## Models
 
-- Shipped reasoning pass: **vAPI Router** (`router.vapinetwork.ai`,
-  OpenAI-compatible), DeepSeek V4 Flash class model
-  (`venice/deepseek-v4-flash`). Named in `.env.example`; any
-  OpenAI-compatible endpoint can be substituted.
-- Development and test runs use free-tier helper models so the shipped
-  configuration's budget survives to judging.
-- Mock mode uses no model at all.
+- Shipped reasoning pass, chosen by a head-to-head bench over identical
+  evidence packs (2026-11-28; full table in the lane STATE.md): primary
+  **Coarena** (`coarena.ai`, `deepseek-v4-1-flash-1017`), fallback
+  **Numes** free tier (`nvidia/nemotron-3-ultra-550b-a55b:free`, $0) —
+  picked for measured grade agreement and explicit prompt-injection
+  resistance, not availability. Last resort is a deterministic template
+  summary; the brief always says which mode produced it.
+- Other providers (vAPI Router, Puter, Groq, Cerebras) remain selectable
+  via `REASON_PROVIDER` / `REASON_FALLBACK` for experimentation; Groq and
+  Cerebras benched poorly over this agent's stdlib transport and are not
+  in the shipped chain.
+- Mock mode uses no model at all (unless a provider is explicitly pinned).
 
 ## Permissions
 

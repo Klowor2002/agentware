@@ -16,7 +16,7 @@ That is not a policy promise — the tool registry contains only read tools.
 ## Quickstart (under 15 minutes)
 
 ```bash
-git clone <this repo> && cd tokenwarden
+git clone https://github.com/Klowor2002/agentware && cd agentware
 cp .env.example .env        # optional — mock mode needs no keys at all
 python3 src/agent.py --address 0x514910771AF9Ca656af840dff83E8264EcF986CA --chain ethereum
 ```

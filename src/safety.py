@@ -9,10 +9,12 @@ Everything in SAFETY.md maps to a mechanism in this file:
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -137,8 +139,48 @@ class SafetyContext:
             req_headers.update(headers)
         req = urllib.request.Request(url, data=data, method=method,
                                      headers=req_headers)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read()
+        # Transport resilience: this VM's egress proxy truncates urllib
+        # reads (IncompleteRead / RemoteDisconnected) on some hosts —
+        # notably api.dexscreener.com, whose large pair lists fail 3/3
+        # via urllib while the same URL answers curl cleanly. All calls
+        # through here are idempotent reads, so re-issuing the same
+        # request is safe. One logical call still costs one budget unit,
+        # however many tries. Fallback order: urllib (stdlib, no new
+        # dependency) -> requests if installed (reads whole bodies
+        # through the egress proxy). Stdlib-only environments keep
+        # working; they just see more UNKNOWNs on the affected hosts.
+        body = None
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    body = resp.read()
+                break
+            except (http.client.IncompleteRead, http.client.RemoteDisconnected,
+                    urllib.error.URLError) as exc:
+                last_exc = exc
+                self.trace.log(step, "transport_retry", tool=tool, host=host,
+                               attempt=attempt + 1)
+                if attempt < 1:
+                    time.sleep(1.0)
+        if body is None:
+            try:
+                import requests as _requests
+            except ImportError:
+                _requests = None
+            if _requests is not None:
+                try:
+                    r = _requests.request(method, url, data=data,
+                                          headers=req_headers, timeout=timeout)
+                    r.raise_for_status()
+                    body = r.content
+                    self.trace.log(step, "transport_fallback", tool=tool,
+                                   host=host, via="requests")
+                except Exception as exc:  # noqa: BLE001 - keep original error
+                    last_exc = exc
+        if body is None:
+            assert last_exc is not None
+            raise last_exc
         parsed = json.loads(body)
         self.trace.log(step, "tool_call", tool=tool, host=host,
                        response_sha256=hashlib.sha256(body).hexdigest())

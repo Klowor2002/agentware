@@ -66,6 +66,10 @@ def run_checks(evidence: dict, xcheck: dict) -> list[dict]:
         add("owner_powers", UNKNOWN, "sources disagree on the owner address")
     elif _flag(gp or {}, "can_take_back_ownership"):
         add("owner_powers", WARN, "ownership can be taken back after renounce")
+    elif facts.get("owner_no_function", {}).get("value"):
+        add("owner_powers", PASS,
+            "no owner powers exist — contract has no owner() function "
+            "and GoPlus reports no owner")
     elif facts["owner_renounced"]["value"]:
         add("owner_powers", PASS, "ownership renounced / no owner")
     elif facts["owner"]["value"]:

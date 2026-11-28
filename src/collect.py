@@ -25,11 +25,21 @@ SEL_TOTAL_SUPPLY = "0x18160ddd"  # totalSupply()
 
 
 def _rpc_call(ctx: SafetyContext, rpc_url: str, to: str, data: str) -> str | None:
-    res = ctx.fetch_json("collect", "rpc_call", rpc_url, payload={
-        "jsonrpc": "2.0", "id": 1, "method": "eth_call",
-        "params": [{"to": to, "data": data}, "latest"],
-    })
-    return res.get("result")
+    res = _rpc_call_raw(ctx, rpc_url, to, data)
+    return res.get("result") if isinstance(res, dict) else None
+
+
+def _rpc_call_raw(ctx: SafetyContext, rpc_url: str, to: str, data: str) -> dict | None:
+    """Full eth_call response: a reverted call carries an `error` object
+    instead of `result` — that distinction is evidence (see rpc_basics)."""
+    try:
+        res = ctx.fetch_json("collect", "rpc_call", rpc_url, payload={
+            "jsonrpc": "2.0", "id": 1, "method": "eth_call",
+            "params": [{"to": to, "data": data}, "latest"],
+        })
+    except Exception:
+        return None  # transport failure: unknown, not a revert
+    return res if isinstance(res, dict) else None
 
 
 def goplus_security(ctx: SafetyContext, chain: str, address: str) -> dict | None:
@@ -67,13 +77,20 @@ def dexscreener_pairs(ctx: SafetyContext, address: str) -> dict | None:
 
 def rpc_basics(ctx: SafetyContext, chain: str, address: str) -> dict:
     rpc = CHAINS[chain]["rpc"]
-    out: dict = {"owner": None, "total_supply_raw": None}
+    out: dict = {"owner": None, "total_supply_raw": None,
+                 "owner_reverted": False}
     try:
-        owner_raw = _rpc_call(ctx, rpc, address, SEL_OWNER)
+        res = _rpc_call_raw(ctx, rpc, address, SEL_OWNER)
+        if isinstance(res, dict) and res.get("error"):
+            # The contract has no owner() function at all (the call
+            # reverts) — positive evidence of "no owner", distinct from a
+            # transport failure. Plain ERC-20s like LINK behave this way.
+            out["owner_reverted"] = True
+        owner_raw = res.get("result") if isinstance(res, dict) else None
         if owner_raw and len(owner_raw) >= 42:
             out["owner"] = "0x" + owner_raw[-40:]
     except Exception:
-        pass  # many tokens have no owner(); absence is itself evidence
+        pass  # transport failure: absence is unknown, not evidence
     try:
         supply_raw = _rpc_call(ctx, rpc, address, SEL_TOTAL_SUPPLY)
         if supply_raw:

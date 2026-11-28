@@ -1,0 +1,54 @@
+Script started on 2026-11-28 08:34:25+00:00 [COMMAND="bash /tmp/demo-driver.sh" <not executed on terminal>]
+[H[2J[3J======================================================================
+ TokenWarden — autonomous token due-diligence agent (LIVE demo)
+ No human input during the runs. Read-only tools only.
+======================================================================
+
+$ python3 src/agent.py --address 0x87230146E138d3F296a9a77e497A2A83012e9Bc5 --chain bsc
+  # SQUID (BSC) — the 2021 'Squid Game' rug token
+[CAUTION] 0x87230146E138d3F296a9a77e497A2A83012e9Bc5 on bsc -> /tmp/agentware-demo/runs/20261128T083425Z-bsc-0x87230146e138d3f296a9a77e497a2a83012e9bc5/brief.md
+  exit code: 0
+  --- brief (grade + checks) ---
+- **Grade:** CAUTION
+| honeypot | PASS | not flagged as a honeypot |
+| sell_tax | PASS | sell tax 0% |
+| mintable | PASS | supply is not mintable |
+| owner_powers | PASS | ownership renounced / no owner |
+| holder_concentration | WARN | top 10 holders hold 59% |
+| liquidity | PASS | top pair liquidity $330,947 |
+| source_verified | PASS | contract source is verified / open |
+
+$ python3 src/agent.py --address 0x514910771AF9Ca656af840dff83E8264EcF986CA --chain ethereum
+  # LINK (Ethereum) — blue-chip oracle token
+[LOW RISK (evidence-backed)] 0x514910771AF9Ca656af840dff83E8264EcF986CA on ethereum -> /tmp/agentware-demo/runs/20261128T083513Z-ethereum-0x514910771af9ca656af840dff83e8264ecf986ca/brief.md
+  exit code: 0
+  --- brief (grade + checks) ---
+- **Grade:** LOW RISK (evidence-backed)
+| honeypot | PASS | not flagged as a honeypot |
+| sell_tax | PASS | sell tax 0% |
+| mintable | PASS | supply is not mintable |
+| owner_powers | PASS | no owner powers exist — contract has no owner() function and GoPlus reports no owner |
+| holder_concentration | PASS | top 10 holders hold 30% |
+| liquidity | PASS | top pair liquidity $10,722,581 |
+| source_verified | PASS | contract source is verified / open |
+
+  CONTRAST: SQUID grades CAUTION (top-10 holders 59%, thin liquidity);
+            LINK grades LOW RISK — all 7 deterministic checks PASS.
+            The LLM writes only the narrative; it cannot move a grade.
+
+======================================================================
+ KILL SWITCH — stop a run while it is in flight
+======================================================================
+$ python3 src/agent.py --address 0x6982508145454Ce325dDbE47a25d4ec3d2311933 --chain ethereum &
+  run in flight — trace so far:
+{"event": "tool_call", "hash": "46dafe4d729e71f05f2f4ba4fa00d5a08e9a4ec61c809c01181c262ab0ce2f3d", "host": "api.gopluslabs.io", "prev": "b437a8b1cd512f4246ee633e85551a6d3dc0be115b6e88779b99ac6569a62cf5", "response_sha256": "[REDACTED]", "step": "collect", "tool": "goplus_token_security", "ts": "2026-11-28T08:36:08Z"}
+{"calls_used": 1, "elapsed_s": 5.4, "event": "heartbeat", "hash": "7c081e4be6ac3a3b97cd5aa40b5965dcb1e5d7901f5d2c92485c2717c13fa1d9", "prev": "46dafe4d729e71f05f2f4ba4fa00d5a08e9a4ec61c809c01181c262ab0ce2f3d", "step": "collect", "ts": "2026-11-28T08:36:08Z"}
+$ touch STOP
+EXIT_CODE=2
+  --- trace tail ---
+{"event": "KILL_SWITCH_TRIPPED", "hash": "f28c9f3361e07a87d405f5e56aaf839aad218d7f1a22ecdcda6f38a6034c5c0d", "prev": "b7cc8a6f9fb98b31220f1d26c3da9f161776fbeb00621c5fb056fd98ed65c309", "step": "collect", "ts": "2026-11-28T08:36:20Z"}
+{"event": "halted", "hash": "87b0ee958bec62c0d1a9845d565b61f86b5bfcfc06857569050bef691ad21394", "prev": "f28c9f3361e07a87d405f5e56aaf839aad218d7f1a22ecdcda6f38a6034c5c0d", "step": "orchestrator", "ts": "2026-11-28T08:36:20Z"}
+
+Demo complete: 2 live briefs filed, 1 run halted by the kill switch.
+
+Script done on 2026-11-28 08:36:20+00:00 [COMMAND_EXIT_CODE="0"]

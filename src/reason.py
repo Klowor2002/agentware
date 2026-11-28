@@ -25,7 +25,7 @@ import json
 import os
 from pathlib import Path
 
-from safety import SafetyContext
+from safety import BudgetExhausted, KillSwitchTripped, SafetyContext
 
 SYSTEM = (
     "You are the reporting pass of a token due-diligence agent. You receive a "
@@ -244,6 +244,8 @@ def summarise(ctx: SafetyContext, evidence: dict, checks: list[dict],
             return text, f"llm-{name}"
         except _NotConfigured:
             continue
+        except (KillSwitchTripped, BudgetExhausted):
+            raise  # safety signals are not provider failures
         except Exception:
             attempted = True
             continue

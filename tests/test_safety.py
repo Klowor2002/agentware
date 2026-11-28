@@ -55,6 +55,24 @@ class TestSafetyGates(unittest.TestCase):
         self.assertNotEqual(h1, h2)
         self.assertEqual(self.trace.head_hash, h2)
 
+    def test_kill_switch_propagates_through_collect(self):
+        # Regression (2026-11-28 kill-switch capture): the per-source
+        # "source down -> None" handlers in collect.py used to swallow
+        # KillSwitchTripped, so a tripped run limped to the next pipeline
+        # checkpoint instead of halting at the first one. Safety signals
+        # must propagate out of every collect helper untouched.
+        from collect import dexscreener_pairs, goplus_security, rpc_basics
+        (self.tmp / "STOP").write_text("")
+        with self.assertRaises(KillSwitchTripped):
+            goplus_security(self.ctx, "ethereum",
+                            "0x514910771AF9Ca656af840dff83E8264EcF986CA")
+        with self.assertRaises(KillSwitchTripped):
+            dexscreener_pairs(self.ctx,
+                              "0x514910771AF9Ca656af840dff83E8264EcF986CA")
+        with self.assertRaises(KillSwitchTripped):
+            rpc_basics(self.ctx, "ethereum",
+                       "0x514910771AF9Ca656af840dff83E8264EcF986CA")
+
 
 if __name__ == "__main__":
     unittest.main()

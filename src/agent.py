@@ -25,7 +25,8 @@ from reason import summarise                  # noqa: E402
 from report import write_brief                # noqa: E402
 from safety import (BudgetExhausted, KillSwitchTripped, SafetyContext,  # noqa: E402
                     TraceWriter, hash_evidence)
-from trigger import CHAINS, InputRejected, parse_trigger, read_inbox  # noqa: E402
+from trigger import (CHAINS, InputRejected, already_ran, parse_trigger,  # noqa: E402
+                     read_inbox_detailed)
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
@@ -95,11 +96,25 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.watch_inbox:
-        triggers = read_inbox(ROOT / "inbox.txt")
+        triggers, rejected = read_inbox_detailed(ROOT / "inbox.txt")
+        for line in rejected:
+            print(f"inbox: rejected line (not a supported address): {line!r}")
         if not triggers:
             print("inbox empty — nothing to do")
             return 0
-        return max(run_one(c, a, args.mock) for c, a in triggers)
+        codes: list[int] = []
+        for chain, address in triggers:
+            if already_ran(RUNS, chain, address):
+                print(f"inbox: {address} on {chain} already has a run "
+                      "folder — skipped (dedupe)")
+                continue
+            try:
+                codes.append(run_one(chain, address, args.mock))
+            except Exception as exc:  # one bad token must not kill the watch
+                print(f"inbox: run for {address} on {chain} crashed: "
+                      f"{exc!r} — continuing with the next line")
+                codes.append(1)
+        return max(codes) if codes else 0
     if not args.address:
         ap.error("--address is required (or use --watch-inbox)")
     try:

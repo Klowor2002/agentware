@@ -1,0 +1,4 @@
+$ python3 src/agent.py --address 0x514910771AF9Ca656af840dff83E8264EcF986CA --chain ethereum
+--- kill switch: creating STOP file while run 18363 is in flight ---
+EXIT_CODE=2
+20261128T082645Z-ethereum-0x514910771af9ca656af840dff83e8264ecf986ca

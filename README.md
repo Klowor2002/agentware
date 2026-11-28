@@ -25,9 +25,10 @@ python3 src/agent.py --address 0x514910771AF9Ca656af840dff83E8264EcF986CA --chai
   runs the full pipeline against bundled evidence fixtures and produces a real
   brief + trace, so a judge can see the whole flow offline.
 - **Live mode:** works with zero API keys against free public endpoints
-  (GoPlus Security API, DexScreener API, public RPC). An LLM key
-  (`VAPI_API_KEY`, see `.env.example`) enables the reasoning pass that writes
-  the narrative summary; without it, the brief is generated from the
+  (GoPlus Security API, DexScreener API, public RPC). An LLM key enables the
+  reasoning pass that writes the narrative summary — shipped chain is
+  Coarena (`COARENA_API_KEY`) with a Numes free-tier fallback, see
+  `.env.example`; without any key, the brief is generated from the
   deterministic checks alone and says so.
 
 ## What a run produces

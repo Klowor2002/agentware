@@ -13,8 +13,13 @@ fabricated (see crosscheck.py).
 """
 from __future__ import annotations
 
-from safety import SafetyContext
+from safety import BudgetExhausted, KillSwitchTripped, SafetyContext
 from trigger import CHAINS
+
+# Safety signals are not source failures: a kill-switch trip or a budget
+# stop raised inside a fetch must propagate immediately, never be
+# swallowed by the per-source "source down -> None" handlers below.
+_SAFETY_SIGNALS = (KillSwitchTripped, BudgetExhausted)
 
 GOPLUS_URL = "https://api.gopluslabs.io/api/v1/token_security/{chain_id}?contract_addresses={addr}"
 DEXSCREENER_URL = "https://api.dexscreener.com/latest/dex/tokens/{addr}"
@@ -37,6 +42,8 @@ def _rpc_call_raw(ctx: SafetyContext, rpc_url: str, to: str, data: str) -> dict 
             "jsonrpc": "2.0", "id": 1, "method": "eth_call",
             "params": [{"to": to, "data": data}, "latest"],
         })
+    except _SAFETY_SIGNALS:
+        raise
     except Exception:
         return None  # transport failure: unknown, not a revert
     return res if isinstance(res, dict) else None
@@ -47,6 +54,8 @@ def goplus_security(ctx: SafetyContext, chain: str, address: str) -> dict | None
     url = GOPLUS_URL.format(chain_id=chain_id, addr=address)
     try:
         res = ctx.fetch_json("collect", "goplus_token_security", url)
+    except _SAFETY_SIGNALS:
+        raise
     except Exception:
         return None  # source down -> missing, handled downstream
     result = (res.get("result") or {})
@@ -57,6 +66,8 @@ def dexscreener_pairs(ctx: SafetyContext, address: str) -> dict | None:
     try:
         res = ctx.fetch_json("collect", "dexscreener_pairs",
                              DEXSCREENER_URL.format(addr=address))
+    except _SAFETY_SIGNALS:
+        raise
     except Exception:
         return None
     pairs = res.get("pairs") or []
@@ -89,12 +100,16 @@ def rpc_basics(ctx: SafetyContext, chain: str, address: str) -> dict:
         owner_raw = res.get("result") if isinstance(res, dict) else None
         if owner_raw and len(owner_raw) >= 42:
             out["owner"] = "0x" + owner_raw[-40:]
+    except _SAFETY_SIGNALS:
+        raise
     except Exception:
         pass  # transport failure: absence is unknown, not evidence
     try:
         supply_raw = _rpc_call(ctx, rpc, address, SEL_TOTAL_SUPPLY)
         if supply_raw:
             out["total_supply_raw"] = int(supply_raw, 16)
+    except _SAFETY_SIGNALS:
+        raise
     except Exception:
         pass
     return out
